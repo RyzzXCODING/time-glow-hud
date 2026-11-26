@@ -1,0 +1,16 @@
+{
+    "schemaVersion": 1,
+    "id": "timeglow",
+    "version": {
+        "major": 0,
+        "minor": 1,
+        "patch": 0,
+        "build": "20261126"
+    },
+    "name": "TimeGlow HUD",
+    "description": "Minecraft digital clock widget dengan otomatis berubah ikon, warna, dan glow berdasarkan waktu Minecraft",
+    "contact": "",
+    "authors": ["Alpoyy"],
+    "license": "All Rights Reserved",
+    "icon": "assets/timeglow/icons/TimeGlow_HUD_Icon_128x128.png"
+}

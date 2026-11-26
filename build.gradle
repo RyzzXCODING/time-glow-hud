@@ -1,0 +1,65 @@
+buildscript {
+    repositories {
+        mavenCentral()
+        maven { url = "https://maven.fabricmc.net/" }
+        gradlePluginPortal()
+    }
+    dependencies {
+        classpath "net.fabricmc:fabric-loom:0.14-1.21"
+    }
+}
+
+apply plugin: "java"
+apply plugin: "fabric-loom"
+
+group = "com.alpoyy"
+version = "0.1.0"
+archivesBaseName = "timeglow-hud"
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+    withSourcesJar()
+}
+
+loom {
+    mods {
+        timeglowhud {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven { url = "https://maven.fabricmc.net/" }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:1.21.11"
+    modImplementation "net.fabricmc:fabric-loader:0.19.5"
+    modImplementation "net.fabricmc:fabric-api:0.104.0+1.21.11"
+    
+    // External dependencies
+    implementation "org.apache.commons:commons-collections4:4.4"
+    implementation "com.google.guava:guava:32.1.1-jre"
+}
+
+jar {
+    manifest {
+        attributes(
+            "Fabric-Mod-ID": "timeglow",
+            "Fabric-Mod-Version": project.version,
+            "Fabric-Mod-Name": "TimeGlow HUD",
+            "Fabric-Mod-Authors": "Alpoyy",
+            "Fabric-Mod-Description": "Minecraft digital clock widget dengan otomatis berubah ikon, warna, dan glow berdasarkan waktu Minecraft"
+        )
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+}
