@@ -1,150 +1,110 @@
 package com.alpoyy.timeglow.common;
 
-import net.minecraft.world.World;
-import net.minecraft.util.TimeUtils;
-import net.minecraft.util.math.MathHelper;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
-public class TimeManager {
-    private static final int MINECRAFT_DAY_LENGTH = 24000; // 24000 ticks = 1 Minecraft day
-    private static final int MINECRAFT_HOUR_LENGTH = MINECRAFT_DAY_LENGTH / 24; // 1000 ticks = 1 Minecraft hour
+/**
+ * Pure time calculations for Minecraft and real-world clocks.
+ *
+ * <p>This class intentionally has no Minecraft dependency so it can be unit
+ * tested without launching the game.
+ */
+public final class TimeManager {
+	public static final int TICKS_PER_DAY = 24_000;
+	public static final int TICKS_PER_HOUR = 1_000;
+	public static final int TICKS_PER_MINUTE = TICKS_PER_HOUR / 60;
 
-    public TimeManager() {
-    }
+	private TimeManager() {
+	}
 
-    /**
-     * Gets the current Minecraft world time in ticks.
-     */
-    public long getWorldTime(World world) {
-        if (world == null) {
-            return 0L;
-        }
-        return world.getTime();
-    }
+	public static int hourOf(long ticks) {
+		return Math.floorMod(ticks, TICKS_PER_DAY) / TICKS_PER_HOUR;
+	}
 
-    /**
-     * Gets the current Minecraft hour (0-23).
-     */
-    public int getMinecraftHour(World world) {
-        if (world == null) {
-            return 0;
-        }
-        int time = world.getTime();
-        return (int) (time % MINECRAFT_DAY_LENGTH / MINECRAFT_HOUR_LENGTH);
-    }
+	public static int minuteOf(long ticks) {
+		int hourTicks = Math.floorMod(ticks, TICKS_PER_HOUR);
+		return (int) Math.floor(hourTicks * 60.0F / TICKS_PER_HOUR);
+	}
 
-    /**
-     * Gets the current Minecraft minute (0-59).
-     */
-    public int getMinecraftMinute(World world) {
-        if (world == null) {
-            return 0;
-        }
-        int time = world.getTime();
-        int minuteTicks = time % MINECRAFT_HOUR_LENGTH;
-        return minuteTicks / (MINECRAFT_HOUR_LENGTH / 60);
-    }
+	public static int dayOf(long ticks) {
+		return (int) (Math.floorDiv(ticks, TICKS_PER_DAY) + 1);
+	}
 
-    /**
-     * Gets the current Minecraft time formatted as "HH:MM".
-     */
-    public String getFormattedTime(World world) {
-        if (world == null) {
-            return "00:00";
-        }
-        int hour = getMinecraftHour(world);
-        int minute = getMinecraftMinute(world);
-        return String.format("%02d:%02d", hour, minute);
-    }
+	public static String format24(long ticks) {
+		return String.format(Locale.ROOT, "%02d:%02d", hourOf(ticks), minuteOf(ticks));
+	}
 
-    /**
-     * Gets the current Minecraft day count.
-     * Minecraft day starts at 0 and increments after 24000 ticks.
-     */
-    public int getMinecraftDay(World world) {
-        if (world == null) {
-            return 0;
-        }
-        return (int) (world.getTime() / MINECRAFT_DAY_LENGTH);
-    }
+	public static String format12(long ticks) {
+		int hour = hourOf(ticks);
+		int displayHour = hour % 12;
+		if (displayHour == 0) displayHour = 12;
+		String suffix = hour < 12 ? "AM" : "PM";
+		return String.format(Locale.ROOT, "%02d:%02d %s", displayHour, minuteOf(ticks), suffix);
+	}
 
-    /**
-     * Gets the time phase based on Minecraft world time.
-     * Phases: Morning (0-6), Day (6-18), Evening (18-21), Night (21-24)
-     */
-    public TimePhase getTimePhase(World world) {
-        if (world == null) {
-            return TimePhase.NIGHT;
-        }
-        int hour = getMinecraftHour(world);
-        return TimePhase.fromHour(hour);
-    }
+	public static String format(long ticks, boolean use24HourFormat) {
+		return use24HourFormat ? format24(ticks) : format12(ticks);
+	}
 
-    /**
-     * Gets the current Minecraft timestamp in real milliseconds for sync purposes.
-     */
-    public long getWorldTimeInMilliseconds(World world) {
-        if (world == null) {
-            return 0L;
-        }
-        return world.getTime();
-    }
+	public static TimePhase phaseOf(long ticks, int morningEnd, int dayEnd, int eveningEnd) {
+		return TimePhase.fromHour(hourOf(ticks), morningEnd, dayEnd, eveningEnd);
+	}
 
-    /**
-     * Checks if it's morning (sunrise period: hours 0-6).
-     */
-    public boolean isMorning(World world) {
-        if (world == null) {
-            return false;
-        }
-        int hour = getMinecraftHour(world);
-        return hour >= 0 && hour < 6;
-    }
+	public static float phaseProgress(long ticks, TimePhase phase, int morningEnd, int dayEnd, int eveningEnd) {
+		if (phase == null) return 0.0F;
+		int hour = hourOf(ticks);
+		int start = phaseStart(phase, morningEnd, dayEnd, eveningEnd);
+		int end = phaseEnd(phase, morningEnd, dayEnd, eveningEnd);
+		if (end <= start) return 0.0F;
+		int position = hour - start;
+		if (position < 0) position += 24;
+		return Math.max(0.0F, Math.min(1.0F, position / (float) (end - start)));
+	}
 
-    /**
-     * Checks if it's daytime.
-     */
-    public boolean isDay(World world) {
-        if (world == null) {
-            return false;
-        }
-        int hour = getMinecraftHour(world);
-        return hour >= 6 && hour < 18;
-    }
+	public static int phaseStart(TimePhase phase, int morningEnd, int dayEnd, int eveningEnd) {
+		return switch (phase) {
+			case MORNING -> 0;
+			case DAY -> clamp(morningEnd, 1, 23);
+			case EVENING -> clamp(dayEnd, 2, 23);
+			case NIGHT -> clamp(eveningEnd, 3, 23);
+		};
+	}
 
-    /**
-     * Checks if it's evening (sunset period: hours 18-21).
-     */
-    public boolean isEvening(World world) {
-        if (world == null) {
-            return false;
-        }
-        int hour = getMinecraftHour(world);
-        return hour >= 18 && hour < 21;
-    }
+	public static int phaseEnd(TimePhase phase, int morningEnd, int dayEnd, int eveningEnd) {
+		return switch (phase) {
+			case MORNING -> clamp(morningEnd, 1, 23);
+			case DAY -> clamp(dayEnd, 2, 24);
+			case EVENING -> clamp(eveningEnd, 3, 24);
+			case NIGHT -> 24;
+		};
+	}
 
-    /**
-     * Checks if it's night.
-     */
-    public boolean isNight(World world) {
-        if (world == null) {
-            return false;
-        }
-        int hour = getMinecraftHour(world);
-        return hour >= 21 || hour < 0;
-    }
+	public static ZoneId zone(String timezone) {
+		if (timezone == null || timezone.isBlank() || timezone.equalsIgnoreCase("local")) {
+			return ZoneId.systemDefault();
+		}
+		try {
+			return ZoneId.of(timezone);
+		} catch (RuntimeException ignored) {
+			return ZoneId.of("UTC");
+		}
+	}
 
-    /**
-     * Gets the approximate progress within the current time phase (0.0 to 1.0).
-     */
-    public float getPhaseProgress(World world) {
-        if (world == null) {
-            return 0.0f;
-        }
-        int hour = getMinecraftHour(world);
-        int phase = getTimePhase(world).ordinal();
-        int phaseSize = 6; // Each phase is roughly 6 hours
-        int phaseStart = phase * phaseSize;
-        int currentProgress = hour - phaseStart;
-        return currentProgress / (float) phaseSize;
-    }
+	public static String realClock(boolean use24HourFormat, String timezone) {
+		ZonedDateTime now = ZonedDateTime.now(zone(timezone));
+		DateTimeFormatter formatter = use24HourFormat
+				? DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
+				: DateTimeFormatter.ofPattern("hh:mm a", Locale.ROOT);
+		return now.format(formatter);
+	}
+
+	public static String realDate(String timezone) {
+		return ZonedDateTime.now(zone(timezone)).format(DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT));
+	}
+
+	private static int clamp(int value, int min, int max) {
+		return Math.max(min, Math.min(max, value));
+	}
 }

@@ -1,65 +1,68 @@
-buildscript {
-    repositories {
-        mavenCentral()
-        maven { url = "https://maven.fabricmc.net/" }
-        gradlePluginPortal()
-    }
-    dependencies {
-        classpath "net.fabricmc:fabric-loom:1.5-SNAPSHOT"
-    }
-}
-
-apply plugin: "java"
-apply plugin: "fabric-loom"
-
-group = "com.alpoyy"
-version = "0.1.0"
-archivesBaseName = "timeglow-hud"
-
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
-    }
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
-    withSourcesJar()
-}
-
-loom {
-    mods {
-        timeglowhud {
-            sourceSet sourceSets.main
-        }
-    }
+plugins {
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+	id 'maven-publish'
 }
 
 repositories {
-    mavenCentral()
-    maven { url = "https://maven.fabricmc.net/" }
+}
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"timeglow" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
 }
 
 dependencies {
-    minecraft "com.mojang:minecraft:1.21.11"
-    modImplementation "net.fabricmc:fabric-loader:0.19.5"
-    modImplementation "net.fabricmc:fabric-api:0.104.0+1.21.11"
-    
-    // External dependencies
-    implementation "org.apache.commons:commons-collections4:4.4"
-    implementation "com.google.guava:guava:32.1.1-jre"
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	testImplementation "org.junit.jupiter:junit-jupiter:${project.junit_version}"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
-jar {
-    manifest {
-        attributes(
-            "Fabric-Mod-ID": "timeglow",
-            "Fabric-Mod-Version": project.version,
-            "Fabric-Mod-Name": "TimeGlow HUD",
-            "Fabric-Mod-Authors": "Alpoyy",
-            "Fabric-Mod-Description": "Minecraft digital clock widget dengan otomatis berubah ikon, warna, dan glow berdasarkan waktu Minecraft"
-        )
-    }
+processResources {
+	def modVersion = project.version
+	inputs.property "version", modVersion
+
+	filesMatching("META-INF/fabric.mod.json") {
+		expand(version: modVersion.toString())
+	}
 }
 
 tasks.withType(JavaCompile).configureEach {
-    options.release = 21
+	it.options.release = 21
+}
+
+test {
+	useJUnitPlatform()
+}
+
+java {
+	withSourcesJar()
+
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}
+
+jar {
+	inputs.property "projectName", project.name
+
+	from("CHANGELOG.md") {
+		rename { "TIME_GLOW_CHANGELOG.md" }
+	}
+}
+
+publishing {
+	publications {
+		create("mavenJava", MavenPublication) {
+			from components.java
+		}
+	}
 }

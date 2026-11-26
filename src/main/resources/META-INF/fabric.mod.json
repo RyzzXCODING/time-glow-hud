@@ -1,16 +1,27 @@
 {
-    "schemaVersion": 1,
-    "id": "timeglow",
-    "version": {
-        "major": 0,
-        "minor": 1,
-        "patch": 0,
-        "build": "20261126"
-    },
-    "name": "TimeGlow HUD",
-    "description": "Minecraft digital clock widget dengan otomatis berubah ikon, warna, dan glow berdasarkan waktu Minecraft",
-    "contact": "",
-    "authors": ["Alpoyy"],
-    "license": "All Rights Reserved",
-    "icon": "assets/timeglow/icons/TimeGlow_HUD_Icon_128x128.png"
+  "schemaVersion": 1,
+  "id": "timeglow",
+  "version": "${version}",
+  "name": "TimeGlow HUD",
+  "description": "A glowing Minecraft clock HUD whose icons, colors and glow follow the time of day.",
+  "authors": [
+    "Alpoyy"
+  ],
+  "contact": {},
+  "license": "All Rights Reserved",
+  "icon": "assets/timeglow/icons/TimeGlow_HUD_Icon_128x128.png",
+  "environment": "client",
+  "entrypoints": {
+    "main": [
+      "com.alpoyy.timeglow.TimeGlowHUD"
+    ],
+    "client": [
+      "com.alpoyy.timeglow.client.TimeGlowClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "fabric-api": "*",
+    "minecraft": "1.21.11"
+  }
 }

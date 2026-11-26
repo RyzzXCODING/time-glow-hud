@@ -1,81 +1,68 @@
 package com.alpoyy.timeglow.common;
 
+/**
+ * The four visual phases used by TimeGlow HUD.
+ */
 public enum TimePhase {
-    MORNING("Morning", 0, 6),
-    DAY("Day", 6, 18),
-    EVENING("Evening", 18, 21),
-    NIGHT("Night", 21, 24);
+	MORNING("Morning", 0),
+	DAY("Day", 1),
+	EVENING("Evening", 2),
+	NIGHT("Night", 3);
 
-    private final String displayName;
-    private final int startHour;
-    private final int endHour;
+	private final String displayName;
+	private final int baseColor;
 
-    TimePhase(String displayName, int startHour, int endHour) {
-        this.displayName = displayName;
-        this.startHour = startHour;
-        this.endHour = endHour;
-    }
+	TimePhase(String displayName, int baseColor) {
+		this.displayName = displayName;
+		this.baseColor = baseColor;
+	}
 
-    public String getDisplayName() {
-        return displayName;
-    }
+	public String getDisplayName() {
+		return displayName;
+	}
 
-    public int getStartHour() {
-        return startHour;
-    }
+	public int getBaseColor() {
+		return baseColor;
+	}
 
-    public int getEndHour() {
-        return endHour;
-    }
+	/** Resolves a phase using the built-in 6/18/21 boundaries. */
+	public static TimePhase fromHour(int hour) {
+		return fromHour(hour, 6, 18, 21);
+	}
 
-    /**
-     * Gets the TimePhase from a specific hour (0-23).
-     */
-    public static TimePhase fromHour(int hour) {
-        if (hour >= 0 && hour < 6) {
-            return MORNING;
-        } else if (hour >= 6 && hour < 18) {
-            return DAY;
-        } else if (hour >= 18 && hour < 21) {
-            return EVENING;
-        } else {
-            return NIGHT;
-        }
-    }
+	/** Resolves a phase using configurable boundaries (in Minecraft hours). */
+	public static TimePhase fromHour(int hour, int morningEnd, int dayEnd, int eveningEnd) {
+		int normalized = Math.floorMod(hour, 24);
+		int morning = clampBoundary(morningEnd, 1, dayEnd - 1);
+		int day = clampBoundary(dayEnd, morning + 1, eveningEnd - 1);
+		int evening = clampBoundary(eveningEnd, day + 1, 23);
 
-    /**
-     * Gets the interpolated color between two theme colors based on phase progress.
-     *
-     * @param progress Value from 0.0 to 1.0 representing progress within the phase
-     * @param fromColor The starting color of the phase
-     * @param toColor The ending color of the phase
-     * @return Interpolated color
-     */
-    public static int lerpColor(float progress, int fromColor, int toColor) {
-        int r1 = (fromColor >> 16) & 255;
-        int g1 = (fromColor >> 8) & 255;
-        int b1 = fromColor & 255;
+		if (normalized < morning) return MORNING;
+		if (normalized < day) return DAY;
+		if (normalized < evening) return EVENING;
+		return NIGHT;
+	}
 
-        int r2 = (toColor >> 16) & 255;
-        int g2 = (toColor >> 8) & 255;
-        int b2 = toColor & 255;
+	/** Interpolates two packed 0xRRGGBB colors (alpha is preserved from {@code fromColor}). */
+	public static int lerpColor(float progress, int fromColor, int toColor) {
+		float t = Math.max(0.0F, Math.min(1.0F, progress));
+		int a1 = (fromColor >>> 24) & 0xFF;
+		int r1 = (fromColor >>> 16) & 0xFF;
+		int g1 = (fromColor >>> 8) & 0xFF;
+		int b1 = fromColor & 0xFF;
+		int a2 = (toColor >>> 24) & 0xFF;
+		int r2 = (toColor >>> 16) & 0xFF;
+		int g2 = (toColor >>> 8) & 0xFF;
+		int b2 = toColor & 0xFF;
+		int a = (int) (a1 + (a2 - a1) * t);
+		int r = (int) (r1 + (r2 - r1) * t);
+		int g = (int) (g1 + (g2 - g1) * t);
+		int b = (int) (b1 + (b2 - b1) * t);
+		return (a << 24) | (r << 16) | (g << 8) | b;
+	}
 
-        int r = (int) (r1 + (r2 - r1) * progress);
-        int g = (int) (g1 + (g2 - g1) * progress);
-        int b = (int) (b1 + (b2 - b1) * progress);
-
-        return (r << 16) | (g << 8) | b;
-    }
-
-    /**
-     * Gets the base color for this phase (without interpolation).
-     */
-    public int getBaseColor() {
-        return switch (this) {
-            case MORNING -> 0x9FA8DA; // Lavender/cyan-ish morning
-            case DAY -> 0xA0E7FF; // Bright blue daytime
-            case EVENING -> 0xFF8C42; // Sunset orange
-            case NIGHT -> 0x7B68EE; // Purple neon night
-        };
-    }
+	private static int clampBoundary(int value, int min, int max) {
+		if (max < min) max = min;
+		return Math.max(min, Math.min(max, value));
+	}
 }
